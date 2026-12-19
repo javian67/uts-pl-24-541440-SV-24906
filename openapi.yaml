@@ -1,0 +1,205 @@
+openapi: 3.0.3
+info:
+  title: BeresBayar - Bill Reminders API
+  version: 1.0.0
+  description: Kontrak API untuk fitur jadwal pengingat tagihan (Bill Reminders) pada aplikasi BeresBayar.
+
+servers:
+  - url: http://localhost:8000/api
+    description: Local Backend API Server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    BillReminder:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        bill_id:
+          type: integer
+          example: 5
+        user_id:
+          type: integer
+          example: 2
+        remind_days_before:
+          type: integer
+          minimum: 1
+          maximum: 30
+          example: 3
+        remind_date:
+          type: string
+          format: date
+          example: "2026-12-10"
+        note:
+          type: string
+          nullable: true
+          example: "Siapkan saldo e-wallet"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateReminderRequest:
+      type: object
+      required:
+        - remind_days_before
+      properties:
+        remind_days_before:
+          type: integer
+          minimum: 1
+          maximum: 30
+          example: 3
+        note:
+          type: string
+          maxLength: 255
+          nullable: true
+          example: "Siapkan saldo e-wallet"
+
+    ValidationErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: "Maksimal 3 pengingat per tagihan."
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+
+security:
+  - bearerAuth: []
+
+paths:
+  /bills/{bill}/reminders:
+    get:
+      summary: Ambil daftar jadwal pengingat milik suatu tagihan
+      parameters:
+        - name: bill
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar pengingat berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Daftar pengingat berhasil diambil"
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BillReminder'
+        '401':
+          description: Tidak terautentikasi (token tidak ada atau tidak valid)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '404':
+          description: Tagihan tidak ditemukan atau bukan milik pengguna
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+    post:
+      summary: Tambah jadwal pengingat baru untuk tagihan
+      parameters:
+        - name: bill
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReminderRequest'
+      responses:
+        '201':
+          description: Jadwal pengingat berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Pengingat berhasil ditambahkan"
+                  data:
+                    $ref: '#/components/schemas/BillReminder'
+        '401':
+          description: Tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '404':
+          description: Tagihan tidak ditemukan atau bukan milik pengguna
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '422':
+          description: Validasi atau aturan bisnis gagal (maksimal 3 pengingat, tagihan sudah lunas, jadwal sudah lewat, atau hari pengingat duplikat)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /bills/{bill}/reminders/{reminder}:
+    delete:
+      summary: Hapus jadwal pengingat dari suatu tagihan
+      parameters:
+        - name: bill
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: reminder
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Pengingat berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          description: Tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '404':
+          description: Tagihan atau pengingat tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
