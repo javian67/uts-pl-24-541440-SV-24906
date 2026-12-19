@@ -16,7 +16,7 @@ class BillController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $bills = $request->user()->bills()->latest()->get();
+        $bills = $request->user()->bills()->withCount('reminders')->latest()->get();
 
         return response()->json([
             'message' => 'Bills retrieved successfully',

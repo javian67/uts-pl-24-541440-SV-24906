@@ -3,7 +3,7 @@ services:
   # SERVICE UTAMA APLIKASI (BERESBAYAR STACK)
   # ==============================================================================
 
-  # Service 1: Database MySQL
+  # Service 1: Database MySQL (Internal only, tanpa ekspos port 3306 ke host)
   db:
     image: mysql:8.0
     container_name: beresbayar_db
@@ -13,8 +13,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MYSQL_USER: ${DB_USERNAME}
       MYSQL_PASSWORD: ${DB_PASSWORD}
-    ports:
-      - "3306:3306"
     volumes:
       - db_data:/var/lib/mysql
     logging:
@@ -25,7 +23,7 @@ services:
     networks:
       - beresbayar_network
 
-  # Service 2: Backend Laravel
+  # Service 2: Backend Laravel (Internal only, diakses via Nginx FastCGI backend:9000)
   backend:
     build:
       context: ./backend
@@ -37,7 +35,7 @@ services:
       APP_ENV: ${APP_ENV:-production}
       APP_KEY: ${APP_KEY}
       APP_DEBUG: ${APP_DEBUG:-false}
-      APP_URL: ${APP_URL:-http://localhost:8000}
+      APP_URL: ${APP_URL:-http://localhost}
       LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
       DB_CONNECTION: mysql
       DB_HOST: db
@@ -45,9 +43,6 @@ services:
       DB_DATABASE: ${DB_DATABASE}
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
-    ports:
-      - "8000:8000"
-      - "9000:9000"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
@@ -64,7 +59,7 @@ services:
     networks:
       - beresbayar_network
 
-  # Service 3: Frontend Vue 3 + Nginx
+  # Service 3: Frontend Vue 3 + Nginx Unprivileged (Satu-satunya pintu masuk HTTP publik)
   frontend:
     build:
       context: ./frontend
@@ -72,7 +67,7 @@ services:
     container_name: beresbayar_frontend
     restart: always
     ports:
-      - "80:80"
+      - "80:8080"
     logging:
       driver: "json-file"
       options:
@@ -88,13 +83,13 @@ services:
   # SERVICE PEMANTAUAN & OBSERVABILITAS (MONITORING STACK)
   # ==============================================================================
 
-  # Service 4: Prometheus (Time-Series Metric Aggregator & Alerting Engine)
+  # Service 4: Prometheus (Hanya di-bind ke 127.0.0.1 untuk akses operator lokal)
   prometheus:
     image: prom/prometheus:v2.51.0
     container_name: beresbayar_prometheus
     restart: always
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -112,21 +107,21 @@ services:
     networks:
       - beresbayar_network
 
-  # Service 5: Grafana (Interactive Metrics Dashboard & Visualization)
+  # Service 5: Grafana (Hanya di-bind ke 127.0.0.1, kredensial dari .env)
   grafana:
     image: grafana/grafana:10.4.0
     container_name: beresbayar_grafana
     restart: always
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
     environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_USER=${GF_SECURITY_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD}
       - GF_USERS_ALLOW_SIGN_UP=false
     logging:
       driver: "json-file"
@@ -138,14 +133,12 @@ services:
     networks:
       - beresbayar_network
 
-  # Service 6: cAdvisor (Container Resource Usage & Performance Exporter)
+  # Service 6: cAdvisor (Internal only, di-scrape oleh Prometheus via cadvisor:8080)
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
     container_name: beresbayar_cadvisor
     restart: always
     privileged: true
-    ports:
-      - "8080:8080"
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -162,13 +155,11 @@ services:
     networks:
       - beresbayar_network
 
-  # Service 7: Node Exporter (Host Hardware & OS Metrics Exporter)
+  # Service 7: Node Exporter (Internal only, di-scrape oleh Prometheus via node-exporter:9100)
   node-exporter:
     image: prom/node-exporter:v1.8.0
     container_name: beresbayar_node_exporter
     restart: always
-    ports:
-      - "9100:9100"
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro

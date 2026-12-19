@@ -90,8 +90,8 @@ Seluruh service aplikasi dikonfigurasikan agar dapat dijalankan dalam 1 kali per
    APP_NAME=BeresBayar
    APP_ENV=production
    APP_DEBUG=false
-   APP_KEY=base64:3u2J8PtzNv6bbM1Kp10NkBh9nkgfpfB2TFvQ8zm3m59=
-   APP_URL=http://localhost:8000
+   APP_KEY=base64:YOUR_APP_KEY_HERE
+   APP_URL=http://localhost
 
    # Database Configuration (MySQL 8.0)
    DB_CONNECTION=mysql
@@ -99,8 +99,8 @@ Seluruh service aplikasi dikonfigurasikan agar dapat dijalankan dalam 1 kali per
    DB_PORT=3306
    DB_DATABASE=beresbayar
    DB_USERNAME=beresuser
-   DB_PASSWORD=berespassword123
-   DB_ROOT_PASSWORD=beresroot123
+   DB_PASSWORD=your_strong_db_password
+   DB_ROOT_PASSWORD=your_strong_root_password
    ```
 
 4. **Bangun dan jalankan seluruh container stack:**

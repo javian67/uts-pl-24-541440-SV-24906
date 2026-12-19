@@ -1,5 +1,5 @@
-# STAGE 1: Build aplikasi Vue 3 dengan Node.js 18
-FROM node:18-alpine AS build-stage
+# STAGE 1: Build aplikasi Vue 3 dengan Node.js 20 Alpine (versi terkunci)
+FROM node:20.18-alpine AS build-stage
 
 WORKDIR /app
 
@@ -16,16 +16,17 @@ COPY . .
 RUN npm run build
 
 
-# STAGE 2: Nginx Web Server (Hasil build tanpa node_modules)
-FROM nginx:alpine AS production-stage
-COPY --from=build-stage /app/dist /usr/share/nginx/html
+# STAGE 2: Nginx Unprivileged (varian kecil Alpine + non-root user nginx)
+FROM nginxinc/nginx-unprivileged:1.27.3-alpine AS production-stage
 
-# Salin konfigurasi Nginx custom agar Nginx paham rute /api
-COPY default.conf /etc/nginx/conf.d/default.conf
+# Salin konfigurasi Nginx custom (port 8080 non-privileged)
+COPY --chown=nginx:nginx default.conf /etc/nginx/conf.d/default.conf
 
-# Copy hasil kompilasi dari Stage 1
-COPY --from=build-stage /app/dist /usr/share/nginx/html
+# Copy hasil kompilasi dari Stage 1 dengan kepemilikan non-root
+COPY --chown=nginx:nginx --from=build-stage /app/dist /usr/share/nginx/html
 
-EXPOSE 80
+USER nginx
+
+EXPOSE 8080
 
 CMD ["nginx", "-g", "daemon off;"]

@@ -303,6 +303,13 @@
               <!-- Actions -->
               <td class="p-3 text-right space-x-2">
                 <button
+                  @click="openReminderModal(bill)"
+                  class="btn-secondary btn-sm"
+                  type="button"
+                >
+                  PENGINGAT ({{ bill.reminders_count || 0 }}/3)
+                </button>
+                <button
                   @click="openEditModal(bill)"
                   class="btn-secondary btn-sm"
                   type="button"
@@ -385,6 +392,13 @@
 
             <div class="flex items-center space-x-2">
               <button
+                @click="openReminderModal(bill)"
+                class="btn-secondary btn-sm"
+                type="button"
+              >
+                PENGINGAT ({{ bill.reminders_count || 0 }}/3)
+              </button>
+              <button
                 @click="openEditModal(bill)"
                 class="btn-secondary btn-sm"
                 type="button"
@@ -439,6 +453,19 @@
       @confirm="handleDeleteConfirm"
       @close="closeDeleteModal"
     />
+
+    <!-- Bill Reminder Modal -->
+    <BillReminderModal
+      :is-open="isReminderModalOpen"
+      :bill="selectedBill"
+      :reminders="billReminders"
+      :loading="reminderLoading"
+      :action-loading="billsStore.actionLoading"
+      :error-message="billsStore.errorMessage"
+      @create="handleCreateReminder"
+      @delete="handleDeleteReminder"
+      @close="closeReminderModal"
+    />
   </div>
 </template>
 
@@ -448,6 +475,7 @@ import { useBillsStore } from '@/stores/bills'
 import Navbar from '@/components/Navbar.vue'
 import BillFormModal from '@/components/BillFormModal.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
+import BillReminderModal from '@/components/BillReminderModal.vue'
 
 const billsStore = useBillsStore()
 
@@ -460,6 +488,9 @@ const isEditing = ref(false)
 const selectedBill = ref(null)
 
 const isDeleteModalOpen = ref(false)
+const isReminderModalOpen = ref(false)
+const billReminders = ref([])
+const reminderLoading = ref(false)
 
 onMounted(async () => {
   await billsStore.fetchBills()
@@ -551,6 +582,43 @@ const handleDeleteConfirm = async () => {
   const res = await billsStore.deleteBill(selectedBill.value.id)
   if (res.success) {
     closeDeleteModal()
+  }
+}
+
+// Reminder Flow
+const openReminderModal = async (bill) => {
+  billsStore.clearErrors()
+  selectedBill.value = bill
+  billReminders.value = []
+  isReminderModalOpen.value = true
+  reminderLoading.value = true
+  const res = await billsStore.fetchReminders(bill.id)
+  if (res.success) {
+    billReminders.value = res.data
+  }
+  reminderLoading.value = false
+}
+
+const closeReminderModal = () => {
+  isReminderModalOpen.value = false
+  selectedBill.value = null
+  billReminders.value = []
+  billsStore.clearErrors()
+}
+
+const handleCreateReminder = async (payload) => {
+  if (!selectedBill.value?.id) return
+  const res = await billsStore.createReminder(selectedBill.value.id, payload)
+  if (res.success && res.data) {
+    billReminders.value.unshift(res.data)
+  }
+}
+
+const handleDeleteReminder = async (reminderId) => {
+  if (!selectedBill.value?.id) return
+  const res = await billsStore.deleteReminder(selectedBill.value.id, reminderId)
+  if (res.success) {
+    billReminders.value = billReminders.value.filter((r) => r.id !== reminderId)
   }
 }
 </script>

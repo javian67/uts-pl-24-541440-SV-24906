@@ -172,6 +172,53 @@ export const useBillsStore = defineStore('bills', {
       }
     },
 
+    async fetchReminders(billId) {
+      this.clearErrors()
+      try {
+        const response = await apiClient.get(`/bills/${billId}/reminders`)
+        return { success: true, data: response.data.data || [] }
+      } catch (error) {
+        this.handleError(error)
+        return { success: false, data: [], error }
+      }
+    },
+
+    async createReminder(billId, payload) {
+      this.actionLoading = true
+      this.clearErrors()
+      try {
+        const response = await apiClient.post(`/bills/${billId}/reminders`, payload)
+        const bill = this.bills.find((b) => b.id === billId)
+        if (bill) {
+          bill.reminders_count = (bill.reminders_count || 0) + 1
+        }
+        return { success: true, data: response.data.data }
+      } catch (error) {
+        this.handleError(error)
+        return { success: false, error }
+      } finally {
+        this.actionLoading = false
+      }
+    },
+
+    async deleteReminder(billId, reminderId) {
+      this.actionLoading = true
+      this.clearErrors()
+      try {
+        await apiClient.delete(`/bills/${billId}/reminders/${reminderId}`)
+        const bill = this.bills.find((b) => b.id === billId)
+        if (bill && bill.reminders_count > 0) {
+          bill.reminders_count -= 1
+        }
+        return { success: true }
+      } catch (error) {
+        this.handleError(error)
+        return { success: false, error }
+      } finally {
+        this.actionLoading = false
+      }
+    },
+
     handleError(error) {
       if (error.response) {
         const status = error.response.status
