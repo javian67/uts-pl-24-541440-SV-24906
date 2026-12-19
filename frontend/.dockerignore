@@ -1,5 +1,11 @@
+.git
+.gitignore
+.github
+.env
+.env.*
+!.env.example
 node_modules/
 dist/
-.git
-.github
+tests/
+*.log
 *.md
