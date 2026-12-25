@@ -24,3 +24,5 @@ rawblock-DESIGN.md
 *.fdb_latexmk
 *.synctex.gz
 ss_*.png
+zap-*.html
+logougm.png
